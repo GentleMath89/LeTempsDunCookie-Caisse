@@ -332,7 +332,7 @@ function renderCart() {
 
 /* Bouton facultatif « Ouvrir SumUp » (visible quand « CB » est sélectionné). Lien Android « intent » : ouvre l'appli SumUp
  * (com.kaching.merchant) si elle est installée, sinon sa fiche Play Store. Il ne bloque rien : « Encaisser » reste utilisable. */
-const SUMUP_URL = "intent://#Intent;scheme=sumupmerchant;package=com.kaching.merchant;" +
+const SUMUP_URL = "intent:#Intent;action=android.intent.action.MAIN;category=android.intent.category.LAUNCHER;package=com.kaching.merchant;" +
   "S.browser_fallback_url=https%3A%2F%2Fplay.google.com%2Fstore%2Fapps%2Fdetails%3Fid%3Dcom.kaching.merchant;end";
 $("btn-sumup").setAttribute("href", SUMUP_URL);
 

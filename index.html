@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <!-- Politique de sécurité : tout vient de ce site uniquement, aucune connexion sauf vers la base de synchronisation (Supabase, projet de la caisse), aucun script ni style intégré -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; manifest-src 'self'; connect-src 'self' https://thkscwqpyqpxbhrinfho.supabase.co; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; manifest-src 'self'; connect-src 'self' https://thkscwqpyqpxbhrinfho.supabase.co; base-uri 'none'; form-action 'none'">
 <meta name="theme-color" content="#fecfb5">
 <link rel="manifest" href="manifest.json">
 <link rel="icon" type="image/png" href="icons/icon-192.png">
@@ -112,10 +112,19 @@
     <div class="sec"><span>Grille de prix des cookies</span></div>
     <p class="hint">Prix <b>total</b> du panier pour 1 à 8 cookies (toutes variantes mélangées), puis le prix de chaque cookie en plus.</p>
     <div id="pricing" class="pricing"></div>
+
+    <div class="sec"><span>Paiement Wero</span></div>
+    <p class="hint">Choisissez la capture d'écran de votre QR code Wero : elle s'affiche en grand quand vous sélectionnez « Wero » dans l'écran Vente. Elle est enregistrée dans vos données (synchronisée entre vos appareils), jamais dans le code public. Astuce : recadrez la capture sur le QR code avant de la choisir.</p>
+    <img id="wero-preview" class="weropreview" alt="QR code Wero" hidden>
+    <input type="file" id="wero-file" accept="image/*" hidden>
+    <button id="btn-wero-pick" class="secondary wide">Choisir le QR Wero</button>
+    <button id="btn-wero-remove" class="secondary wide" hidden>Retirer le QR Wero</button>
   </section>
 </main>
 
 <footer id="checkout">
+  <!-- Facultatif : visible seulement quand « CB » est sélectionné ; ouvre SumUp, mais on peut encaisser sans. -->
+  <a id="btn-sumup" class="sumup" href="#" hidden>Ouvrir SumUp</a>
   <div class="pay" id="pay"></div>
   <div class="total-row">
     <button id="btn-clear" class="secondary">Vider</button>
@@ -220,6 +229,13 @@
   <p id="paymode-info" class="hint"></p>
   <div id="paymode-btns" class="paymodes"></div>
   <div class="row"><button type="button" id="paymode-cancel" class="secondary">Annuler</button></div>
+</dialog>
+
+<dialog id="dlg-wero">
+  <h2>Paiement Wero</h2>
+  <p id="wero-total" class="hint"></p>
+  <img id="wero-img" class="weroimg" alt="QR code Wero à scanner">
+  <div class="row"><button type="button" id="wero-close" class="primary">Fermer</button></div>
 </dialog>
 
 <dialog id="dlg-confirm">

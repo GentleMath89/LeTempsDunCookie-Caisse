@@ -56,7 +56,10 @@ const DB = (() => {
       sales: st.sales,
       expenses: st.expenses,
       orders: st.orders,
-      settings: [{ id: "cookiePricing", value: st.cookiePricing }, { id: "catalogRev", value: st.catalogRev || 0 }],
+      settings: [
+        { id: "cookiePricing", value: st.cookiePricing }, { id: "catalogRev", value: st.catalogRev || 0 },
+        ...(st.weroQr ? [{ id: "weroQr", value: st.weroQr }] : []),     // image du QR code Wero (absente tant qu'elle n'est pas choisie)
+      ],
     };
     const out = {};
     STORES.forEach((s) => { out[s] = new Map(lists[s].map((rec) => [rec.id, { json: JSON.stringify(rec), rec }])); });
@@ -88,6 +91,7 @@ const DB = (() => {
       orders: all.orders.map(clean),
       cookiePricing: setting("cookiePricing"),
       catalogRev: setting("catalogRev") || 0,
+      weroQr: setting("weroQr") || null,
     };
     return st;
   }

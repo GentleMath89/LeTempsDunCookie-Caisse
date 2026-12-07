@@ -330,17 +330,64 @@ function renderCart() {
   saveCart();
 }
 
+/* Bouton facultatif « Ouvrir SumUp » (visible quand « CB » est sélectionné). Lien Android « intent » : ouvre l'appli SumUp
+ * (com.kaching.merchant) si elle est installée, sinon sa fiche Play Store. Il ne bloque rien : « Encaisser » reste utilisable. */
+const SUMUP_URL = "intent://#Intent;scheme=sumupmerchant;package=com.kaching.merchant;" +
+  "S.browser_fallback_url=https%3A%2F%2Fplay.google.com%2Fstore%2Fapps%2Fdetails%3Fid%3Dcom.kaching.merchant;end";
+$("btn-sumup").setAttribute("href", SUMUP_URL);
+
 function renderPay() {
   const box = $("pay");
   box.innerHTML = "";
+  $("btn-sumup").hidden = pay !== "CB";
   PAY_MODES.forEach((m) => {
     const b = document.createElement("button");
     b.textContent = m;
     b.className = m === pay ? "active" : "";
-    b.addEventListener("click", () => { pay = m; renderPay(); saveCart(); });
+    b.addEventListener("click", () => { pay = m; renderPay(); saveCart(); if (m === "Wero") showWero(); });
     box.appendChild(b);
   });
 }
+
+/* ----- QR code Wero : image choisie dans le Catalogue, stockée dans les données (state.weroQr), affichée à la sélection de « Wero » ----- */
+function showWero() {
+  if (!state.weroQr) { toast("QR Wero non enregistré (voir l'onglet Catalogue)"); return; }
+  $("wero-img").src = state.weroQr;
+  $("wero-total").textContent = cart.length ? `À encaisser : ${eur(cartTotal())}` : "";
+  $("dlg-wero").showModal();
+}
+$("wero-close").addEventListener("click", () => $("dlg-wero").close());
+
+function renderWero() {
+  const has = !!state.weroQr;
+  $("wero-preview").hidden = !has;
+  if (has) $("wero-preview").src = state.weroQr;
+  $("btn-wero-remove").hidden = !has;
+  $("btn-wero-pick").textContent = has ? "Remplacer le QR Wero" : "Choisir le QR Wero";
+}
+$("btn-wero-pick").addEventListener("click", () => $("wero-file").click());
+$("wero-file").addEventListener("change", async () => {
+  const f = $("wero-file").files[0];
+  $("wero-file").value = "";
+  if (!f) return;
+  try {
+    const bmp = await createImageBitmap(f);
+    const k = Math.min(1, 800 / Math.max(bmp.width, bmp.height));       // réduit à 800 px max : quelques dizaines de Ko
+    const c = document.createElement("canvas");
+    c.width = Math.round(bmp.width * k); c.height = Math.round(bmp.height * k);
+    const g = c.getContext("2d");
+    g.fillStyle = "#fff"; g.fillRect(0, 0, c.width, c.height);
+    g.drawImage(bmp, 0, 0, c.width, c.height);
+    state.weroQr = c.toDataURL("image/jpeg", 0.9);
+    save(); renderWero();
+    toast("✔ QR Wero enregistré");
+  } catch (e) { toast("Image illisible"); }
+});
+$("btn-wero-remove").addEventListener("click", async () => {
+  if (!(await askConfirm("Retirer le QR Wero ?"))) return;
+  state.weroQr = null;
+  save(); renderWero();
+});
 function renderAll() { renderGrid(); renderCart(); }
 
 $("btn-clear").addEventListener("click", async () => {
@@ -657,6 +704,7 @@ function renderCatalogue() {
   renderList($("plist-cookies"), true);
   renderList($("plist-other"), false);
   renderPricing();
+  renderWero();
 }
 
 function renderList(ul, cookieList) {
@@ -1132,7 +1180,7 @@ $("btn-backup").addEventListener("click", async () => {
   const now = new Date();
   const stamp = `${dayKey(now.getTime())}-${timeStr(now.getTime()).replace(":", "h")}`;
   const filename = `sauvegarde-caisse-${stamp}.json`;
-  const payload = { app: "le-temps-d-un-cookie", format: 1, exportedAt: now.toISOString(), data: state };
+  const payload = { app: "le-temps-d-un-cookie", format: 1, exportedAt: now.toISOString(), data: { ...state, weroQr: undefined } };   // le QR Wero reste dans l'appli, pas dans le fichier
   const json = JSON.stringify(payload);                       // compact : fichier ~2x plus léger
   const file = new File([json], filename, { type: "application/json" });
   const summary = `${state.sales.length} vente(s), ${state.expenses.length} dépense(s), ${state.orders.length} commande(s)`;
@@ -1395,6 +1443,7 @@ $("form-restore").addEventListener("submit", () => {
 
   let msg;
   if (mode === "replace") {
+    inc.weroQr = state.weroQr || null;                        // la sauvegarde ne contient pas le QR Wero : on garde le nôtre
     state = inc;
     msg = "✔ Données remplacées";
   } else {

@@ -62,8 +62,11 @@
       <label class="grow">Affichage
         <select id="histo-view">
           <option value="today">Aujourd'hui</option>
+          <option value="yesterday">Hier</option>
+          <option value="week">Cette semaine</option>
           <option value="month" selected>Ce mois-ci</option>
-          <option value="lastmonth">Le mois dernier</option>
+          <option value="year">Cette année</option>
+          <option value="lastyear">L'année passée</option>
           <option value="all">Tout voir</option>
           <option value="day" hidden>Jour choisi</option>
         </select>
@@ -85,7 +88,12 @@
     </form>
     <div id="exp-summary" class="summary"></div>
     <ul id="exp-list" class="sales"></ul>
+    <button id="btn-exp-more" class="secondary wide" hidden></button>
     <button id="btn-exp-csv" class="secondary wide">⬇ Exporter les dépenses en CSV</button>
+
+    <!-- BILAN : résultat net = recettes (ventes) − dépenses -->
+    <div class="sec"><span>Bilan</span></div>
+    <div id="bilan" class="summary"></div>
   </section>
 
   <!-- CATALOGUE -->
@@ -133,6 +141,7 @@
     <h2>Vente</h2>
     <p id="sale-info" class="hint"></p>
     <label>Date et heure <input type="datetime-local" id="sale-date"></label>
+    <label>Moyen de paiement <select id="sale-pay"></select></label>
     <label>Nom du client (facultatif) <input id="sale-client" autocomplete="off"></label>
     <div class="row">
       <button type="button" id="sale-delete" class="danger">Supprimer</button>

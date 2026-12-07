@@ -4,7 +4,7 @@ const STORAGE_KEY = "caisse-marche-v1";
 const DATA_VERSION = 2;
 const PAY_MODES = ["Espèces", "CB", "PayPal", "Wero"];
 const DEFAULT_PAY = "Espèces";
-const EXPENSE_CATS = ["Autres", "Emballages", "Matières premières", "Marketing", "Frais et Taxes"];   // typologies de dépenses
+const EXPENSE_CATS = ["Autres", "Emballages", "Matières premières", "Matériel", "Marketing", "Frais et Taxes"];   // typologies de dépenses
 const catOf = (x) => (EXPENSE_CATS.includes(x.category) ? x.category : EXPENSE_CATS[0]);              // dépense sans typologie : « Autres »
 const SOLD_OUT = "Épuisé";          // mention affichée pour un produit inactif (libellé par défaut)
 
@@ -108,7 +108,7 @@ function migrate(s) {
 let state = load();
 let cart = [];            // { key, name, price, qty, family }
 let pay = DEFAULT_PAY;
-let histoView = "month";          // today | month | all | day (jour choisi dans le sélecteur de date)
+let histoView = "month";          // today | yesterday | week | month | year | lastyear | all | day (jour choisi dans le sélecteur de date)
 let cookiesOpen = true;
 try { cookiesOpen = localStorage.getItem("caisse-cookies-open") !== "0"; } catch (e) { /* ignoré */ }
 let editingSaleId = null;
@@ -405,23 +405,34 @@ function setHistoView(v) {
   $("histo-view").value = v;
   renderHisto();
 }
-/* « AAAA-MM » du mois courant (décalage 0) ou d'un mois voisin (-1 = mois dernier) */
-function monthKey(offset) {
-  const n = new Date();
-  return dayKey(new Date(n.getFullYear(), n.getMonth() + offset, 1).getTime()).slice(0, 7);
+/* Bornes [début, fin] (AAAA-MM-JJ, incluses) d'une vue de l'Historique ; null pour « Tout voir » ou « Jour choisi ». */
+const keyOf = (d) => dayKey(d.getTime());
+function histoRange(view) {
+  const n = new Date(), y = n.getFullYear(), m = n.getMonth(), d = n.getDate();
+  switch (view) {
+    case "today": return [keyOf(n), keyOf(n)];
+    case "yesterday": { const k = keyOf(new Date(y, m, d - 1)); return [k, k]; }
+    case "week": { const dow = (n.getDay() + 6) % 7; return [keyOf(new Date(y, m, d - dow)), keyOf(new Date(y, m, d - dow + 6))]; }   // lundi → dimanche
+    case "month": return [keyOf(new Date(y, m, 1)), keyOf(new Date(y, m + 1, 0))];
+    case "year": return [`${y}-01-01`, `${y}-12-31`];
+    case "lastyear": return [`${y - 1}-01-01`, `${y - 1}-12-31`];
+    default: return null;
+  }
 }
+/* Libellé ajouté sous le total ; les vues d'un seul jour n'en ont pas */
+const HISTO_LABEL = { week: " cette semaine", month: " ce mois-ci", year: " cette année", lastyear: " l'année passée", all: " (toutes dates)" };
 /* La vente (date en ms) fait-elle partie de la période affichée ? */
 function histoIncludes(ts) {
   const d = dayKey(ts);
   if (histoView === "all") return true;
-  if (histoView === "month") return d.slice(0, 7) === monthKey(0);
-  if (histoView === "lastmonth") return d.slice(0, 7) === monthKey(-1);
-  return d === $("histo-date").value;
+  const r = histoRange(histoView);
+  return r ? d >= r[0] && d <= r[1] : d === $("histo-date").value;
 }
 
 function renderHisto() {
-  if (histoView === "today") $("histo-date").value = dayKey(Date.now());      // suit le changement de jour si l'appli reste ouverte
-  const wide = histoView === "all" || histoView === "month" || histoView === "lastmonth";   // plusieurs jours : la date s'affiche sur chaque vente
+  // Vues d'un seul jour : le champ date suit (et se met à jour si l'appli reste ouverte au-delà de minuit)
+  if (histoView === "today" || histoView === "yesterday") $("histo-date").value = histoRange(histoView)[0];
+  const wide = !["today", "yesterday", "day"].includes(histoView);              // plusieurs jours : la date s'affiche sur chaque vente
   $("histo-date").disabled = wide;
   const list = state.sales
     .filter((s) => histoIncludes(s.ts))
@@ -444,7 +455,7 @@ function renderHisto() {
   const plural = (n) => (n > 1 ? "s" : "");
 
   $("summary").innerHTML = list.length
-    ? `<div class="big">${eur(total)}</div><div class="meta">${list.length} vente${plural(list.length)}${histoView === "all" ? " (toutes dates)" : histoView === "month" ? " ce mois-ci" : histoView === "lastmonth" ? " le mois dernier" : ""}</div>` +
+    ? `<div class="big">${eur(total)}</div><div class="meta">${list.length} vente${plural(list.length)}${HISTO_LABEL[histoView] || ""}</div>` +
       (cookieN
         ? `<h3>Cookies</h3><table><tr><td><b>Total</b></td><td><b>${cookieN} cookie${plural(cookieN)} · ${eur(cookieCA)}</b></td></tr>` +
           rows(variantRows, (q) => `${q}`) + `</table>`
@@ -479,6 +490,10 @@ function openSale(id) {
   editingSaleId = id;
   $("sale-info").textContent = `${DATE_FR.format(s.ts)} ${timeStr(s.ts)} · ${s.pay} · ${eur(s.total)}`;
   $("sale-client").value = s.client || "";
+  const sel = $("sale-pay");                                      // moyen de paiement modifiable a posteriori
+  sel.innerHTML = "";
+  [...PAY_MODES, ...(PAY_MODES.includes(s.pay) ? [] : [s.pay])].forEach((m) => sel.add(new Option(m, m)));   // valeur inconnue (ancienne sauvegarde) conservée
+  sel.value = s.pay;
   saleDateInit = toLocalInput(s.ts);
   $("sale-date").value = saleDateInit;
   $("dlg-sale").showModal();
@@ -494,6 +509,7 @@ $("form-sale").addEventListener("submit", (e) => {
   const t = new Date(v).getTime();
   if (!v || !Number.isFinite(t)) { e.preventDefault(); toast("Date invalide"); return; }
   s.client = $("sale-client").value.trim();
+  s.pay = $("sale-pay").value;
   if (v !== saleDateInit) {                        // inchangée : on garde l'heure exacte d'origine (secondes comprises)
     s.ts = t;
     if (!histoIncludes(t)) { $("histo-date").value = dayKey(t); histoView = "day"; $("histo-view").value = "day"; }   // on suit la vente dans l'Historique
@@ -559,15 +575,23 @@ $("form-exp").addEventListener("submit", (e) => {
   $("exp-label").focus();
 });
 
+const EXP_PAGE = 5;                  // nombre de dépenses affichées tant qu'on n'a pas choisi « Tout voir »
+let expAll = false;
+$("btn-exp-more").addEventListener("click", () => { expAll = !expAll; renderExpenses(); });
+
 function renderExpenses() {
   const list = [...state.expenses].sort((a, b) => (b.date.localeCompare(a.date)) || (b.ts - a.ts));
   const total = list.reduce((s, x) => s + x.amount, 0);
   $("exp-summary").innerHTML = list.length
     ? `<div class="big">${eur(total)}</div><div class="meta">${list.length} dépense${list.length > 1 ? "s" : ""} au total</div>`
     : `<div class="empty">Aucune dépense saisie.</div>`;
+  const more = $("btn-exp-more");                                // pagination : les 5 dernières, ou tout
+  more.hidden = list.length <= EXP_PAGE;
+  more.textContent = expAll ? "Réduire" : `Tout voir (${list.length})`;
+  renderBilan(total);
   const ul = $("exp-list");
   ul.innerHTML = "";
-  list.forEach((x) => {
+  (expAll ? list : list.slice(0, EXP_PAGE)).forEach((x) => {
     const li = document.createElement("li");
     li.innerHTML = `<div class="main">
         <div class="meta">${DATE_FR.format(new Date(x.date + "T12:00:00"))} · ${esc(catOf(x))}</div>
@@ -576,6 +600,17 @@ function renderExpenses() {
     li.addEventListener("click", () => openExpense(x.id));
     ul.appendChild(li);
   });
+}
+
+/* Bilan : résultat net = recettes (toutes les ventes) − dépenses (toutes les dépenses). Filtres de date à venir. */
+function renderBilan(expensesTotal) {
+  const income = state.sales.reduce((s, x) => s + x.total, 0);
+  const net = income - expensesTotal;
+  $("bilan").innerHTML =
+    `<div class="big ${net < 0 ? "neg" : "pos"}">${eur(net)}</div><div class="meta">Résultat net</div>` +
+    `<table><tr><td>Recettes (${state.sales.length} vente${state.sales.length > 1 ? "s" : ""})</td><td>${eur(income)}</td></tr>` +
+    `<tr><td>Dépenses (${state.expenses.length})</td><td>− ${eur(expensesTotal)}</td></tr></table>` +
+    `<p class="hint">Toutes dates confondues. Les commandes pas encore payées ne sont pas comptées dans les recettes.</p>`;
 }
 
 let editingExpId = null;

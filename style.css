@@ -127,6 +127,8 @@ footer {
 /* Historique */
 .summary { background: var(--card); border-radius: 12px; padding: 12px; margin: 12px 0; }
 .summary .big { font-size: 24px; font-weight: 700; }
+.summary .big.pos { color: #2e7d32; }
+.summary .big.neg { color: #a8410d; }
 .summary table { width: 100%; border-collapse: collapse; margin-top: 8px; font-size: 14px; }
 .summary td { padding: 3px 0; }
 .summary td:last-child { text-align: right; }
